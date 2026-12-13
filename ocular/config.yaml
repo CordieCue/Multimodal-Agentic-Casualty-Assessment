@@ -1,0 +1,31 @@
+# Ocular alertness (eyes open / closed), read on the TRAUMA CLIPS: every angle's clip window (Trauma_Thread.py
+# clip_start -> ocular/watch.py OcularWatch), the casualty's vote over all its angles (teleops 2026-10-21).
+# The eye classifier: gate_3_pipelline/eye_classifier (ResNet-18 + DeiT-Tiny), its weights copied into weights/.
+enabled: true             # false (or --skip-ocular): no ocular task, no models loaded
+weights_dir: weights      # best_resnet.pth, best_deit.pth, calibration.pth, yolov8n.pt (relative: this folder)
+insightface_root: insightface   # <root>/models/buffalo_l/det_10g.onnx (the SCRFD face detector, scrfd.py)
+device: auto              # auto (GPU when there is one) | cpu
+det_size: [640, 640]      # InsightFace detector input (eye_classifier/pipeline.py), for the whole frame
+det_threads: 4            # the face detector's CPU threads (measured on the NX: 4 = 290 ms, 8 = 320, default = 340)
+roi_scale: 3.0            # after a face: the next frames are searched in a region this x its size, around it
+roi_input: 256            #   at this detector input (49 ms instead of 290-700; the same face within 7-16 px);
+roi_max_age_s: 1.5        #   no face there, or the last one is older than this -> the whole frame
+yolo_fallback: false      # OFF: eye_classifier's yolov8n.pt is the 80-class COCO detector, not a face model -
+                          #   its boxes (person, chair, car) were classified as faces (2026-10-21). No face = skipped
+min_area: 4000            # face box area gate, px^2 (eye_classifier defaults: outside -> non-testable)
+max_area: 30000
+threshold: 0.4            # unreadable (non-testable) share for NOT_TESTABLE; since 2026-11-04 open < 30 % of the
+                          #   frames with a face = CLOSED, else OPEN (ocular/eyes.py OPEN_MIN_PCT)
+prompt: 1                 # (unused since 2026-10-21: the trauma clips are read, not a verbal prompt)
+fps: 15                   # at most this many frames/s classified (the camera's rate; the GPU is free then)
+target_frames: 30         # per angle: done once this many frames with a face are in (else: when the clip ends)
+min_window_s: 4.0         # (unused since 2026-10-21) the window stays open at least this long from the prompt's start (no speaker:
+                          #   the prompt is skipped - then the first 4 s of the take; the GPU is still free)
+min_valid_frames: 10      # fewer frames with a face (all the casualty's angles together) -> NOT_TESTABLE
+save_crops: true          # <casualty>/ocular/angle<k>/crops/NNNN_<label>.jpg: the 224x224 crop the model saw
+save_video: true          # <casualty>/ocular/angle<k>/clip.mp4: the angle's window
+video_fps: 15             # the video's rate (frames are written at this rate, so it plays at real speed)
+video_scale: 0.5          # the video's size (x the camera frame)
+worker_threads: 1         # CPU threads per math library in the worker (as the pose worker)
+start_timeout_s: 300
+call_timeout_s: 30

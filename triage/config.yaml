@@ -1,0 +1,186 @@
+# triage_system - the ONE settings file for the whole casualty assessment (verbal test, then motor alertness).
+# Edit here.  One-off overrides on the command line:
+#   ./run.sh live C07 --set verbal.record_s=12 --set motor.timing.response_s=6
+# (motor/config.yaml holds the same motor settings as defaults; values here win.)
+# Studies quoted in the comments (TIMING.md, FPS_TUNING.md, tools/...) are in the development folder
+# ../alertness_pipeline/ - not needed to run.
+
+verbal:                   # the verbal chain's folder (2026-10-21): verbal_gated = the audio team's NEW chain (~/Audio:
+                          # WPE -> direction gate -> GSC -> MVDR -> SepFormer -> MVDR -> high-pass + de-esser ->
+                          # Whisper base.en LoRA -> LFM2.5-350M triage); verbal = the old one (no gate, Whisper
+                          # base.en, Qwen3.5-0.8B). The Loader and the weight check follow this setting.
+                          # 2026-10-21 08:20: back to the OLD chain (the user), until the new one is checked.
+                          # 2026-10-23: verbal_nulling = the audioNulling chain (the user): WPE -> Nemotron diarization
+                          # -> directions -> main-speaker gate (+-12 deg) -> GSC -> MVDR with a null on the other
+                          # talkers -> SepFormer -> MVDR -> their solo stretches muted -> Whisper small.en LoRA -> LFM2.5
+                          # (triage/verbal_nulling/TELEOPS_CHANGES.md). Back: dir: verbal (or verbal_gated).
+  dir: verbal_nulling
+  steer: face             # verbal_nulling: face = the beams and the gate's window look at the casualty's face, found
+                          # in each take's own camera frame (saved as attempt_<n>/face.jpg), else teleops' face check;
+                          # ahead = straight ahead at 2 m; no face found: straight ahead
+  mics: {array: ring21}   # verbal_nulling: the array and how it is wired. array: ring21 = the 20.8 cm ring since
+                          # 2026-10-24 (mic_array.ARRAYS; ring18 = the first array, for its old takes). Since 2026-10-24
+                          # the wiring matches the table (GP2..GP9 = Mics 1..8), so no mirror (the user rewired it).
+                          # mirror: true only for takes of 2026-10-23: that day's rewire swapped left and right.
+                          # (History of the mirror:) since the rewire of
+                          # 2026-10-23 its left and right are swapped: the camera and the mics put every casualty on
+                          # opposite sides at the same elevation (5 takes: -8.8/+9.0, +4.7/-4.2, -9.7/+9.2 deg ...;
+                          # mirrored they agree within 2 deg). mirror = the mics' x negated. Wired back: mics: {}
+  device: auto            # auto = GPU if there is one (Orin) | cpu (small test GPU already used by YOLO)
+  record_s: 10            # seconds recorded after each verbal prompt
+  attempts: 2             # 2nd prompt only when pass 1 is not NORMAL; the 2nd result is kept whatever it is
+  ignore: []              # mic indices to always leave out. 2026-11-04 (the user): ALL 8 in - Mic 2 is healthy again
+                          # (12 takes 06:08-06:55: speech and noise within 1 dB of the others, corr 0.82 with Mic 1).
+                          # Before, [1] - 2026-10-31 (the user): Mic 2 (index 1) is FAULTY - +12 dB of
+                          # noise, waveform corr 0.00 with the others (live check, data/verbal_nulling_checks/
+                          # live_check_20261031-014103.wav); Mic 3 (index 2) is live again, so it is back in. Before:
+                          # [2] - on the 20.8 cm array, after the user's rewiring (2026-10-24),
+                          # Mic 3 (index 2) was dead (mic check: stuck at 0, the other seven live). On the first array:
+                          # index 2 after the 2026-10-23 rewire, index 6 before
+  auto_drop_dead_mics: true   # a completely silent channel is left out automatically (it makes WPE singular)
+  prompt_text: null       # null = verbal/prompt_ambulatory.txt
+
+motor:                    # motor alertness (motor/), all settings; times in SECONDS
+  processing:
+    fps: 15               # frames processed per second (pose, hands, motion).  Measured floor: 10 fps (the motion
+                          # check misses 7 mm twitches below that, POSE_MODEL_STUDY/RESULTS.md).  15 gives margin.
+    min_fps: 10           # live: warn if the Orin cannot keep this rate (then lower the pose/hands load)
+    max_side: 1280        # frames are resized so the long side <= this; every px threshold was tuned at 1280
+    wait_stride: 3        # while waiting for the verbal test (combined pipeline): pose on every 3rd frame (5 fps)
+                          #   - only keeps the target tracked; frees the GPU for the verbal models
+
+  pose:                   # YOLO11m-pose + ByteTrack + nearest-person lock (same as pose_eval/yolo_pose.py)
+    weights: yolo11m-pose.pt   # Orin: yolo11m-pose.engine (TensorRT FP16, made by ./run.sh setup)
+    imgsz: 640
+    conf: 0.25
+    device: null          # null = first GPU if there is one, else CPU
+    half: true            # FP16 on the GPU: pose 72 -> 51 ms on the Orin, same postures (2929/2929 frames, 2026-10-19)
+    high_priority: true   # pose on a high-priority CUDA stream: ahead of the audio models when both run
+    own_process: true     # the pose model in its own process (ma/pose_worker.py): not slowed by the pipeline's
+                          # Python lock - with the speech processing running 7-8 -> 13 pose frames/s (2026-10-19)
+    tracker: bytetrack.yaml
+    kp_conf: 0.3
+    lost_timeout_s: 1.0   # target missing this long -> lock onto the nearest person again
+    switch_margin: 1.5    # another person must be 1.5x "nearer" ...
+    switch_hold_s: 2.0    # ... for 2 s before the lock moves to them
+
+  timing:                 # minimum time measured on our clips + 1 s (TIMING.md)
+    posture_s: 2.0        # posture verdict stable after <= 1.0 s on every static-camera clip
+    posture_max_tries: 3  # nobody found / posture unknown -> watch another posture_s window, at most this many
+    response_s: 5.3       # after the prompt audio ENDS: arm movement start -> 1 s hold complete took <= 4.23 s
+    motion_s: 5.8         # only with motion.window: extra - an extra window after the response
+                          #   (first movement on moving/twitching clips came <= 4.8 s)
+
+  posture:
+    vote_s: 0.5           # majority vote window (15 frames at 30 fps in pose_eval/posture.py)
+    min_target_frac: 0.5  # the target must be found in >= this share of the window's frames
+    unknown_branch: lying # a person is there but the posture stays unknown -> take the lying branch
+    rules: {}             # override any key of pose_eval/posture.py DEFAULTS, e.g. {lying_phi: 55}
+
+  support:                # only for SITTING
+    method: always_supported   # without the LiDAR: every sitting casualty gets the prompt test.  triage.py --lidar
+                          # sets lidar.  The camera rule (geometry) caught only 1 of ~7 people sitting upright against
+                          # the tree in our recordings.  Options: always_supported | lidar (3D LiDAR, live topics) |
+                          # external (LiDAR JSON) | geometry (camera rule)
+    external_file: null   # method=external: JSON {"support": "supported"|"unsupported"} (e.g. from the LiDAR
+    external_max_age_s: 30  #   node); missing / older than this -> falls back to geometry
+    lean_t: 0.42          # geometry rule (sitting_support/approaches/geometry): torso leaning back > ~25 deg ...
+    lean_s: 0.08
+    wrist_t: 0.30         # ... unless the hands are planted behind the hips (own arms = unsupported)
+    wrist_s: 0.10
+    score_t: 0.5          # median frame score > this -> supported
+    unknown_as: supported # no usable keypoints -> supported (the safe side: it runs the prompt test)
+    lidar:                # method=lidar (triage.py --lidar): sitting_support/lidar3d run on the live clouds
+      cloud_topic: /bf_lidar/point_cloud_out   # Blickfeld driver (rover_ws)
+      imu_topic: /bf_lidar/imu_out             # the LiDAR's own IMU: gravity levels the cloud
+      lidar_frame: lidar    # /tf_static lidar -> lidar_imu rotates the IMU into the cloud frame (identity if absent)
+      imu_frame: lidar_imu
+      window_s: 1.0         # one judged window (~10 frames); lidar3d was validated on 1 s windows
+      windows: 2            # newest window MOVING / UNKNOWN / no person -> the one before (= the 2 s posture window)
+      min_frames: 5         # a window with fewer clouds is not judged
+      ground_s: 2.0         # clouds used for the local ground model
+      buffer_s: 4.0         # clouds kept in memory
+      max_age_s: 1.0        # newest cloud older than this -> NO_DATA (LiDAR not publishing)
+      roi_m: 8.0            # only points within this range (lidar3d tested at 2.8-4 m; > 6-7 m expect UNKNOWN)
+      # additions to the research rule (all off = sitting_support/lidar3d exactly; tested on 13 bags 2026-10-20):
+      rough_surfaces: true  # an object too big for a person (car, low wall, hedge) is searched for rough surfaces
+                            #   (8 cm uneven, up to 40 deg tilt) -> support; a person sticking out of it is found
+      any_direction: true   # support on any side counts (research: behind / beside only)
+      contact_from_m: 0.30  # contact measured from this height up (research: 0.45)
+      low_free_min: 30      # UNSUPPORTED only if >= this many rays see through the space behind the hips
+                            #   (0.15-0.45 m): a low support there is invisible otherwise.  0 = off
+      wait_s: 5.0           # at start: wait this long for the first cloud, then warn
+      fallback: supported   # undecided / no data -> supported (the prompt test runs) | geometry (camera rule)
+
+  prompt:
+    test: raise_arm       # which command is given and checked: raise_arm (default) | cross_arms
+    player: auto          # auto (aplay for .wav, else ffplay / paplay) | none | a command with {file},
+                          # e.g. "aplay -q -D plughw:1,0 {file}"
+    attempts: 2           # motor prompt repeated once when the first pass is not obeyed
+    play_in_file_mode: false   # video files are a replay: the prompt is only logged unless --speaker
+
+  raise_arm:              # ma/raisearm.py: a hand clearly UP (toward the sky), arm fairly straight, held hold_s
+    audio: assets/prompt_raise_arm.wav    # "Can you hear me? Please raise one arm straight up, toward the sky,
+                                          #  and hold it there."
+    sources:
+      - yolo_raise_either #   YOLO11m keypoints, either arm (no RTMW needed: a raised hand is never hidden)
+    hold_s: 1.0
+    gap_s: 0.2
+    accept_late: true     # a hold completed during the motion window still counts (flagged "late")
+    already_in_pose: motion   # arm already raised BEFORE the prompt is not a response: motion | not_testable
+    rules: {}             # override ma/raisearm.py DEFAULTS: rise 0.6 (0 false holds on 112 clips, 0.5 had 1),
+                          #   reach 0.6, elbow_angle 120, elbow_rise -0.15  (RAISE_ARM_FALSE_ALARMS.md)
+
+  cross_arms:             # prompt.test: cross_arms.  Rule = research cross_arms_test.py; hand on the OPPOSITE
+                          # shoulder, held hold_s
+    audio: assets/prompt_cross_arms.wav   # "Can you hear me? Please cross your arms over your chest, and put
+                                          #  your hands on your shoulders."  (5.4 s)
+    sources:              # OBEYED if ANY source sees a hold
+      - yolo_wrists_both  #   YOLO11m wrists (+0.5 forearm), both arms crossed  (the old pipeline rule)
+      - rtmw_hands_either #   RTMW-l hand points, either arm (catches side-lying 184556; 0 false on 64 clips)
+    hold_s: 1.0           # 0.9 also catches 183646, but a 0.87-0.93 s false hold exists (UGV_R2_s05)
+    gap_s: 0.2
+    accept_late: true     # a hold completed during the motion window still counts (flagged "late")
+    already_in_pose: motion   # pose already held BEFORE the prompt is not a response: motion | not_testable
+    rules: {}             # override any key of cross_arms_test.py DEFAULTS (reach, cross, min_visible, ...)
+
+  hands:                  # RTMW-l whole-body (133 points) for the hand points (cross_arms test only); ONNX Runtime
+    enabled: true
+    onnx: ~/.cache/rtmlib/hub/checkpoints/rtmw-dw-x-l_simcc-cocktail14_270e-384x288_20231122.onnx
+    url: https://download.openmmlab.com/mmpose/v1/projects/rtmw/onnx_sdk/rtmw-dw-x-l_simcc-cocktail14_270e-384x288_20231122.zip
+    input_size: [288, 384]
+    providers: [tensorrt, cuda, cpu]   # first available is used; Orin: TensorRT FP16 (engine cached)
+    trt_cache: ~/.cache/alertness_pipeline/trt
+    min_score: 3.0        # RTMW scores are un-normalised SimCC peaks; 3.0 ~ the 0.3 of the other models
+    every_n: 1            # run on every n-th processed frame (1 = all; the 1.0 s hold needs >= 15 fps)
+
+  motion:                 # pose_eval/motion2.py (DIS optical flow), constants converted to seconds
+    fast: false               # keep false.  The faster variant (half-size camera estimate) gave a false alarm on a
+                              #   still clip (P2D2_G1_S7) that the validated detector does not - not safe to use
+    threaded: true            # motion on its own CPU thread, overlapping the GPU pose / RTMW work
+    window: response          # response: judge movement on the response video itself (prompt start -> response
+                              #   deadline, 10.9 s >= the 4.8 + 1 s motion needs); no extra recording.
+                              #   extra: also record timing.motion_s more after the response (late obey counted)
+    include_response: true    # count movement from the prompt start (an attempt that fails = movement)
+    min_judged_frac: 0.3      # less of the motion time judged (camera moving / person lost) -> NOT_TESTABLE
+    thresholds_by_fps:        # px thresholds MEASURED at that rate (tools/tune_fps.py, FPS_TUNING.md): 1.7 x the worst
+      15: {1: 0.247, 5: 1.304, 15: 1.784}   # still-mannequin noise, 0 false alarms leave-one-out; 7 mm twitches
+                              #   92 % (interpolated thresholds: 69 %).  Other rates: interpolated + a flag.
+    params: {}                # override motion2 keys AFTER time scaling, e.g. {cam_gate: 3.0}
+
+  save:
+    root: runs            # one folder per casualty: runs/<casualty>__<date_time>/
+    raw_video: true       # frames.avi in every step folder (needed by replay.py for motion)
+    annotated: false      # testing only: annotated videos (or later: python render.py runs/<casualty folder>)
+
+save:
+  root: runs              # one folder per casualty: runs/<id>__<time>/  decision.json  verbal/  motor/
+
+finish:                   # end of one casualty
+  announce: true          # after the LAST recording (motor test done and the verbal test needs no more prompts /
+                          # recordings) say "Recording completed." on the speaker; logged only with --no-speaker
+  audio: motor/assets/prompt_recording_completed.wav   # gTTS "Recording completed." (1.8 s, 16 kHz mono)
+  handoff_command: null   # back to the AVIO pipeline: shell command run once decision.json is written, e.g.
+                          #   "ros2 topic pub --once /triage/done std_msgs/String \"{data: '{decision}'}\""
+                          # {decision} = path of decision.json, {id} = casualty id.  null = nothing is run; either
+                          # way triage.py then exits (./run.sh live), which returns control to the caller.

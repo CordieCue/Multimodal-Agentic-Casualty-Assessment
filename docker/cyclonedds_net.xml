@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The rover network: the same interfaces as the navigation stack's mavros
+  (lirovo/stack2/cyclonedds_wifi.xml: Wi-Fi + lidar Ethernet). Used ONLY by the net side of
+  mavros_bridge.py, which carries /mavros/state etc. to the podman stack's loopback network.
+  Tested 2026-10-17: a listener with exactly these interfaces sees /mavros/state (connected).
+  2026-10-23: + wlx00c0cab39c88 (as in the autonomy stack: cyclonedds_wifi3.xml).
+  2026-10-21: + wlx00c0cab86656, the Wi-Fi dongle the NX has now (with neither 86654 nor the lidar Ethernet up,
+  the net side could not start: "rmw_create_node: failed to create domain" and the bridge stopped).
+-->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <General>
+      <Interfaces>
+        <NetworkInterface name="wlx00c0cab39c88" presence_required="false"/>
+        <NetworkInterface name="wlx00c0cab86654" presence_required="false"/>
+        <NetworkInterface name="wlx00c0cab86656" presence_required="false"/>
+        <NetworkInterface name="enP8p1s0" presence_required="false"/>
+      </Interfaces>
+    </General>
+  </Domain>
+</CycloneDDS>

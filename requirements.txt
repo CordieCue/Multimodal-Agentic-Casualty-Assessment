@@ -1,0 +1,43 @@
+# Python 3.10 (ROS 2 Humble, Ubuntu 22.04). Every third-party package this repo imports, at the versions in the
+# rover's teleops:humble container. See ENVIRONMENT.md for the install order and what pip can't install.
+#
+# 1. torch first, from the CUDA 13 index (the build that runs on the Orin NX, JetPack 7 / SBSA):
+#      pip install torch==2.14.1 torchvision==0.29.1 torchaudio==2.11.0 torchcodec==0.17.0 \
+#          --index-url https://download.pytorch.org/whl/cu130
+# 2. pip install -r requirements.txt
+# 3. openai-whisper==20250625 needs pip >= 24 (Ubuntu 22.04's pip 22.0 can't install it):
+#      pip install "pip>=24" && pip install openai-whisper==20250625
+#
+# Not from pip (apt): ROS 2 Humble (rclpy, std_msgs, sensor_msgs, sensor_msgs_py, geometry_msgs, tf2_msgs,
+# rosidl_runtime_py, rosbag2_py), ros-humble-mavros-msgs, ros-humble-rmw-cyclonedds-cpp; ffmpeg (torchcodec),
+# v4l-utils, alsa-utils, gcc.
+# triage/verbal*/mic8.py is MicroPython and runs on the Pico (machine, rp2), not here.
+
+# --- core
+numpy==1.26.4               # < 2: ROS Humble and speechbrain are built against numpy 1.x
+opencv-python==4.11.0.86    # the last OpenCV that accepts numpy<2
+pillow==12.3.0
+PyYAML==5.4.1
+scipy==1.15.3
+pyserial==3.5               # the Pico 8-mic array, the FCB camera's VISCA port
+pymavlink==2.4.50           # fcb_manipulator/fcb_base_driver (--fcb-driver manipulator): MAVLink telemetry
+
+# --- verbal (triage/verbal, triage/verbal_gated)
+speechbrain==1.1.1          # SepFormer speech enhancement
+nara-wpe==0.0.11            # WPE dereverberation
+soundfile==0.14.0           # 24-bit 8-channel takes
+transformers==5.18.0        # LFM2.5-350M triage model (and Sapiens2 in the trauma gallery)
+safetensors==0.8.0
+
+# --- motor (triage/motor) and trauma
+ultralytics==8.4.144        # YOLO11m-pose, YOLOE
+lap==0.5.13                 # ByteTrack (pose tracking)
+
+# --- ocular (ocular/; on the rover unpacked in ocular/pylibs/, not in the image)
+onnxruntime==1.23.2         # SCRFD face detector (CPU)
+timm==1.0.30                # DeiT-Tiny eye model
+
+# --- optional, NOT in the rover's image: only for the feature named
+# rosbags                   # triage/motor/ma/lidar_support.py: LiDAR support from a recorded bag
+# rtmlib                    # triage/motor/ma/hands.py: the cross-arms prompt (prompt.test: cross_arms)
+# gTTS                      # triage/verbal*/tts_generator.py: only when the verbal prompt text is edited

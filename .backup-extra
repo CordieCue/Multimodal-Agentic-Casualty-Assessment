@@ -1,0 +1,37 @@
+# In-use files beyond the original backup, as paths in ~/teleops (one per line). push_branch.sh copies them in.
+server.py
+# 2026-10-31: the in-use verbal chain (verbal_nulling, since 10-23) + frame_extractor + the pipeline doc
+frame_extractor.py
+triage/verbal_nulling/audioPipe.py
+triage/verbal_nulling/audio_io.py
+triage/verbal_nulling/audio_player.py
+triage/verbal_nulling/config.py
+triage/verbal_nulling/diarize.py
+triage/verbal_nulling/doa.py
+triage/verbal_nulling/doa_tracks.py
+triage/verbal_nulling/face_target.py
+triage/verbal_nulling/flag_manager.py
+triage/verbal_nulling/gsc.py
+triage/verbal_nulling/lfm_infer.py
+triage/verbal_nulling/mic_array.py
+triage/verbal_nulling/mvdr.py
+triage/verbal_nulling/pico_driver.py
+triage/verbal_nulling/pipeline.py
+triage/verbal_nulling/postprocess.py
+triage/verbal_nulling/rode.py
+triage/verbal_nulling/sepformer.py
+triage/verbal_nulling/transcribe.py
+triage/verbal_nulling/tts_generator.py
+triage/verbal_nulling/wpe.py
+triage/verbal_nulling/prompt_ambulatory.wav
+triage/verbal_nulling/prompt_ambulatory.txt
+triage/verbal_nulling/prompt_ambulatory.spoken.txt
+triage/verbal_nulling/README_audioNulling.md
+triage/verbal_nulling/TELEOPS_CHANGES.md
+triage/verbal_nulling/PIPELINE.md
+PIPELINE.md
+collect_casualties.py
+location.py
+mavlink_pose.py
+rtsp_tap.py
+speaker.py

@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+
+# model weights (ENVIRONMENT.md, section 5) - too big for git
+weights/
+pretrained_models/
+folder-audio_thread/
+ocular/weights/
+ocular/insightface/
+ocular/pylibs/
+ocular/wheels/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.safetensors
+*.ckpt
+
+# run output
+data/
+stdout/
+media/
+saved_stream_images/
+triage/verbal*/prompt_completed.flag
