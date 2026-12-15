@@ -6,6 +6,10 @@ Here, *agentic* refers to event-driven coordination of sensing, prompts, decisio
 
 ## Pipeline
 
+[![Data flow of one casualty assessment, from the HOLD trigger through the sensing branches and the DGX vision service to the reports](docs/data-flow.svg)](docs/data-flow.svg)
+
+*Data flow of one casualty assessment in this snapshot. Select the diagram to open it at full size.*
+
 1. A HOLD event starts one casualty assessment. The controller coordinates verbal, motor, ocular, and trauma work while tracking the casualty and recording evidence.
 2. The verbal branch steers and enhances eight-microphone audio, transcribes it with Whisper, and uses a fine-tuned LFM2.5-350M model to classify verbal alertness and stated injuries. The `triage/verbal_nulling/` chain adds direction-of-arrival tracking and optimized speech processing.
 3. The motor branch uses YOLO11m-pose and tracking to evaluate posture, an arm-raise response, and movement. The ocular branch assesses eye state from camera frames.
@@ -25,6 +29,27 @@ The source tree is kept at the repository root, matching the `time-optimised` br
 | [`ocular/`](ocular/) | Eye and ocular-alertness processing |
 | [`priority.py`](priority.py) and [`icd.py`](icd.py) | Priority rules and field reports |
 | [`rc.py`](rc.py) and [`mavros_bridge.py`](mavros_bridge.py) | Terminal, RC, and MAVROS mode inputs |
+
+## Field testing
+
+These frames come from our own tests of the pipeline: team members, some wearing injury makeup, recorded by the rover's camera in a tent, indoors, in a garden at night and on a playing field. Each folder in [`docs/testing/`](docs/testing/) has the raw frame (`input.jpg`), the Sapiens2 body regions (`sapiens.jpg`), the Qwen3.5 label for each region (`qwen.jpg`), a side-by-side `overview.jpg` and the prediction JSON. Faces are blurred. The trauma model itself lives in the separate [Region-Aware-Trauma-VLM](https://github.com/CordieCue/Region-Aware-Trauma-VLM) repository.
+
+![Field test: a team member lying on grass with an open wound on the raised right leg; input, Sapiens2 regions and Qwen3.5 labels](docs/testing/06_lying_open_leg_wound/overview.jpg)
+
+| | Test | Pipeline output |
+| --- | --- | --- |
+| T1 | [Sitting on the floor, tent](docs/testing/01_tent_sitting_on_floor/) | No injury; every visible region None |
+| T2 | [Side view on a chair, tent](docs/testing/02_tent_side_view_on_chair/) | No injury; hidden arm and leg not assessable |
+| T3 | [Standing, arms crossed, at night](docs/testing/03_standing_outdoors_at_night/) | No injury; regions found in low light |
+| T4 | [Sitting cross-legged, eyes closed](docs/testing/04_sitting_indoors_eyes_closed/) | No injury |
+| T5 | [Lying down, arm wound](docs/testing/05_lying_open_arm_wound/) | Arm-Right **Open** |
+| T6 | [Lying down, leg raised](docs/testing/06_lying_open_leg_wound/) | Leg-Right **Open** |
+
+![Tent test: input, Sapiens2 regions and Qwen3.5 labels for a team member sitting on the floor](docs/testing/01_tent_sitting_on_floor/overview.jpg)
+
+![Night test: input, Sapiens2 regions and Qwen3.5 labels for a team member standing in a garden](docs/testing/03_standing_outdoors_at_night/overview.jpg)
+
+![Field test: input, Sapiens2 regions and Qwen3.5 labels for a team member lying with an arm wound](docs/testing/05_lying_open_arm_wound/overview.jpg)
 
 ## Inspect and verify
 
